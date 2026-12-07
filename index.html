@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Question bank check</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+Devanagari:wght@400;600&display=swap">
+<style>
+/* VOICE: a calm working tool for people checking exam questions; plain words, no hype.
+   IDEA: an OMR answer sheet. Every question is a bubble on the grid, every option a bubble you fill.
+   PICTURE: the question card itself with large option bubbles, under Dawnlit's black frame.
+   COLOUR and TYPE: Dawnlit white page, black frame, Atlantic Waves #233E42 accent, Figtree.
+   LAYOUT: frame band with progress, a filter row, card left and bubble grid right; stacks below 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0f0f10);--ink:light-dark(#010101,#ececec);--mute:light-dark(#5E6161,#a3a6a6);
+--soft:light-dark(#F0F4F8,#1a1b1d);--soft2:light-dark(#D2DDD4,#2a2c2f);--line:light-dark(#A1ACAC,#3a3c3f);
+--acc:light-dark(#233E42,#e3e8e9);--acc-ink:light-dark(#fff,#0f0f10);
+--ok:light-dark(#17703f,#6fd6a0);--chg:light-dark(#9a5a00,#f2b552);--bad:light-dark(#b3261e,#ff8f86);--uns:light-dark(#5E6161,#a3a6a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #5b9aa6;outline-offset:2px}
+.top{background:light-dark(#010101,#1b1c1e);color:#f4f5f6;border-radius:0 0 28px 28px;padding:20px max(5vw,16px) 24px;
+--m-ok:#6fd6a0;--m-change:#f2b552;--m-issue:#ff8f86;--m-unsure:#a3a6a6}
+.top>*{max-width:1240px;margin-inline:auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;color:#c9d1d2}
+.top h1{margin:8px auto 4px;font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:800;text-wrap:balance}
+.top p{margin-top:0;margin-bottom:0;color:#c9d1d2}
+.meter{margin-top:16px;display:grid;gap:8px}
+.bar{height:14px;border-radius:99px;background:#2e3133;overflow:hidden;display:flex}
+.bar i{display:block;height:100%;transition:width .4s ease}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:#c9d1d2}
+.legend b{color:#fff;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 12px;padding:18px max(5vw,16px) 0;align-items:end;max-width:calc(1240px + 10vw);margin:auto}
+.tools label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+.tools .grow{flex:1 1 240px}
+select,input[type=search],input[type=text],textarea{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;font-size:16px;width:100%}
+label.chk{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-size:15px;font-weight:400}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.wrap{max-width:calc(1240px + 10vw);margin:auto;padding:16px max(5vw,16px) 32px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr) 360px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{border:1px solid var(--line);border-radius:20px;padding:clamp(16px,3vw,28px)}
+.meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 14px}
+.qid{font-size:13px;color:var(--mute);overflow-wrap:anywhere;margin-top:2px}
+.flags{background:var(--soft);border-radius:14px;padding:10px 16px;margin:14px 0;font-size:15px}
+.flags ul{margin:0;padding-inline-start:18px}
+.passage{background:var(--soft);border-radius:14px;padding:12px 16px;white-space:pre-line;margin:12px 0;font-size:15px}
+.qtext{font-size:19px;font-weight:600;white-space:pre-line;margin:14px 0 8px}
+.card img{max-width:100%;height:auto;border-radius:8px;background:#fff;display:block;margin-top:6px}
+.opts{display:grid;gap:10px;margin:16px 0 10px}
+.opt{display:flex;gap:14px;align-items:flex-start;text-align:start;width:100%;min-height:56px;padding:10px 14px;border:2px solid var(--line);border-radius:16px;background:var(--bg);cursor:pointer}
+.opt .bub{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:800;text-transform:uppercase}
+.opt .txt{flex:1;white-space:pre-line;padding-top:4px;overflow-wrap:anywhere}
+.opt.sel{border-color:var(--acc);background:var(--soft)}
+.opt.sel .bub{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.opt .tag{flex:none;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--soft2);align-self:center}
+.blank{color:var(--mute);font-style:italic}
+.keyline{font-size:15px;color:var(--mute)}
+.sol{border-top:1px dashed var(--line);margin-top:14px;padding-top:12px;font-size:15px;white-space:pre-line}
+.act{display:grid;gap:8px;margin-top:18px}
+.act textarea{min-height:72px;resize:vertical}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.b{min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.b.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.b:disabled{opacity:.45;cursor:not-allowed}
+.msg{min-height:1.5em;font-size:15px;font-weight:600}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+aside{display:grid;gap:16px}
+.panel{border:1px solid var(--line);border-radius:20px;padding:16px}
+.panel h2{font-size:17px;margin:0 0 6px}
+.grid{position:relative;display:flex;flex-wrap:wrap;gap:6px;max-height:400px;overflow:auto;padding:4px}
+.c{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--bg);font-size:13px;font-weight:600;cursor:pointer;position:relative;font-variant-numeric:tabular-nums;padding:0}
+.c.ok{background:var(--ok);border-color:var(--ok);color:var(--acc-ink)}
+.c.change{background:var(--chg);border-color:var(--chg);color:var(--acc-ink)}
+.c.issue{background:var(--bad);border-color:var(--bad);color:var(--acc-ink)}
+.c.unsure{border-color:var(--uns);border-style:dashed}
+.c.me::after,.medot{content:"";position:absolute;right:0;top:0;width:11px;height:11px;border-radius:50%;background:var(--acc);border:2px solid var(--bg)}
+.medot{position:static;display:inline-block;vertical-align:middle;margin-inline-end:6px}
+.c.cur{outline:3px solid var(--ink);outline-offset:2px}
+.key2{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;color:var(--mute);margin:10px 0 0}
+.who{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:15px}
+.who li{background:var(--soft);border-radius:12px;padding:8px 12px;overflow-wrap:anywhere}
+.small{font-size:14px;color:var(--mute)}
+.lab{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:8px 0 4px}
+details summary{cursor:pointer;min-height:28px}
+details ol{padding-inline-start:20px;margin:8px 0}
+kbd{border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:13px}
+footer{padding:8px max(5vw,16px) 40px;font-size:14px;color:var(--mute);max-width:calc(1240px + 10vw);margin:auto}
+.hide{display:none!important}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="23" cy="8" r="4" fill="#f2c94c"/><path d="M4 11h5l3-4 3 4h5L6 23h16" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Dawnlit · ZAP review team</div>
+  <h1>Check the question bank</h1>
+  <p><span id="tot">1,378</span> past-paper questions need a second check before they go into the app: the wording, the options, the pictures and the answer key.</p>
+  <div class="meter"><div class="bar" id="bar"></div><div class="legend" id="leg"><span id="load">Loading questions…</span></div></div>
+</header>
+<div class="tools">
+  <label class="grow">Paper<select id="paper"><option value="">All papers</option></select></label>
+  <label>Show<select id="show">
+    <option value="all">All questions</option>
+    <option value="mine">Not checked by me</option>
+    <option value="none">Not checked by anyone</option>
+    <option value="second">Needs a second look</option>
+    <option value="flagged">Flagged by our checks</option>
+    <option value="nokey">No answer key</option>
+  </select></label>
+  <label class="grow">Search<input id="q" type="search" placeholder="Question ID or words in it"></label>
+  <label class="chk"><input type="checkbox" id="solve">Solve first (hide the key)</label>
+</div>
+<main class="wrap">
+  <section>
+    <article class="card" id="card"><p class="small">Loading…</p></article>
+    <div class="nav"><button class="b" id="prev">← Previous</button><span id="pos" class="small"></span><button class="b" id="next">Next →</button></div>
+    <div class="nav"><button class="b" id="todo">Next one I haven't checked</button></div>
+  </section>
+  <aside>
+    <div class="panel"><h2>Questions</h2><p class="small" id="count"></p><div class="grid" id="grid"></div>
+      <p class="key2"><span><i class="dot" style="background:var(--ok)"></i>key correct</span><span><i class="dot" style="background:var(--chg)"></i>key change</span><span><i class="dot" style="background:var(--bad)"></i>problem</span><span><i class="dot" style="border:2px dashed var(--uns)"></i>not sure</span><span><i class="medot"></i>you checked</span></p></div>
+    <div class="panel"><h2>Answers from reviewers</h2><ul class="who" id="who"></ul><p class="small" id="sync"></p></div>
+    <div class="panel" id="mode"></div>
+    <div class="panel hide" id="own"><h2>Answers sent in</h2>
+      <p class="small">Paste the text a reviewer sent you to add their answers to the shared list.</p>
+      <textarea id="imp" rows="4" aria-label="Answers sent in"></textarea>
+      <div class="btns" style="margin-top:8px"><button class="b pri" id="doimp">Add to shared list</button><button class="b" id="csv">Copy all answers as CSV</button></div>
+      <p class="small" id="omsg" role="status"></p></div>
+    <details class="panel"><summary><b>How to check</b></summary><ol>
+      <li>Pick a paper, or leave “All papers”.</li>
+      <li>Read the question, options and pictures. If any of them is wrong or missing, write a note and press <b>Problem with question</b>.</li>
+      <li>Work out the answer. If it matches the key, press <b>Key is correct</b>. If not, tap the right option and press <b>Answer is …</b>.</li>
+      <li>Not sure? Press <b>Not sure</b> so someone else looks.</li></ol>
+      <p class="small">Keys: <kbd>A</kbd>–<kbd>D</kbd> pick an option, <kbd>Enter</kbd> key is correct, <kbd>←</kbd> <kbd>→</kbd> move, <kbd>N</kbd> next one you haven't checked.</p></details>
+  </aside>
+</main>
+<footer>Run by ZAP (Zenith Arunachal Pradesh) for the Dawnlit exam-prep app. An independent project, not connected to APPSC or APSSB. Questions are from past papers as typed into our bank; the keys shown are ours and may be wrong, which is why we are checking.</footer>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L=['a','b','c','d'],VS=['ok','key','issue','unsure'];
+const LAB={none:'not checked',ok:'key correct',change:'key change',issue:'problem',unsure:'not sure'};
+const S={qs:[],by:{},filt:[],cur:null,sel:null,note:'',msg:'',V:{},me:null,mode:'local',owner:false,db:null,user:null,
+  names:{},pend:new Set(),local:{name:'',items:{}},solve:false,ready:false,busy:false};
+const LS='dawnlit-check-v1';
+// Outside claude.ai (GitHub Pages) answers go to Supabase table review_verdicts,
+// an append-only log; the latest row per question and reviewer name wins.
+const SB='https://fllopztywwblbucvaths.supabase.co/rest/v1/review_verdicts',SBH={apikey:'sb_publishable_y68QKKHxBTZxBP3Sf1X7tw_zfFnXX8M'};
+let sbLast=0;
+const nameKey=()=>{const n=(S.local.name||'').trim().toLowerCase();return n?'n:'+n:null};
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.local={name:j.local?.name||'',items:j.local?.items||{}};S.solve=!!j.solve;S.pf=j.pf;S.show=j.show;S.cur=j.cur}}catch(e){}
+function keep(){try{localStorage.setItem(LS,JSON.stringify({local:S.local,solve:S.solve,pf:$('#paper').value,show:$('#show').value,cur:S.cur}))}catch(e){}}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const mine=id=>S.mode==='shared'?(S.V[id]?.[S.me]||null):(S.local.items[id]||null);
+function entries(id){const out=[],b=S.V[id]||{};for(const k in b)if(b[k]?.v&&!(S.mode==='local'&&k===S.me))out.push([k,b[k]]);
+  if(S.mode==='local'&&S.local.items[id])out.push(['@me',S.local.items[id]]);return out}
+function stat(id){const e=entries(id).map(x=>x[1]);if(!e.length)return'none';
+  if(e.some(x=>x.v==='issue'))return'issue';
+  const key=S.by[id]?.key||'',ans=new Set(e.filter(x=>x.v==='ok'||x.v==='key').map(x=>x.ans));
+  if(e.some(x=>x.v==='key'&&x.ans!==key)||ans.size>1)return'change';
+  if(e.every(x=>x.v==='unsure'))return'unsure';return'ok'}
+const vtext=(x)=>x.v==='ok'?'Key is correct ('+(x.ans||'').toUpperCase()+')':x.v==='key'?'Answer should be '+(x.ans||'?').toUpperCase():x.v==='issue'?'Problem with the question'+(x.ans?' (answer '+x.ans.toUpperCase()+')':''):'Not sure';
+const when=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})};
+
+async function load(){
+  const st=$('#load');
+  try{
+    const r=await fetch('questions.json');if(!r.ok)throw new Error(r.status);
+    if(r.body){const rd=r.body.getReader(),parts=[];let n=0;
+      for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;st.textContent='Loading questions… '+Math.round(n/1024)+' KB'}
+      S.qs=JSON.parse(await new Blob(parts).text())}else S.qs=await r.json();
+  }catch(e){st.textContent='The questions did not load. Reload the page to try again.';$('#card').innerHTML='<p class="small">The questions did not load.</p>';return}
+  const papers={};S.qs.forEach((q,i)=>{q.i=i;S.by[q.id]=q;(papers[q.paper]??={n:0,q}).n++});
+  $('#tot').textContent=S.qs.length.toLocaleString('en-IN');
+  $('#paper').innerHTML=`<option value="">All papers (${S.qs.length})</option>`+Object.keys(papers).sort().map(p=>{const {n,q}=papers[p];const t=(q.title||'').length>42?q.title.slice(0,40)+'…':q.title||'';return `<option value="${esc(p)}">${esc(p)} · ${esc(t)} (${n})</option>`}).join('');
+  if(S.pf&&papers[S.pf])$('#paper').value=S.pf;if(S.show)$('#show').value=S.show;$('#solve').checked=S.solve;
+  S.ready=true;filt();goto(S.by[S.cur]&&S.filt.some(q=>q.id===S.cur)?S.cur:S.filt[0]?.id,true);
+}
+
+function filt(){const p=$('#paper').value,sh=$('#show').value,t=$('#q').value.trim().toLowerCase();
+  S.filt=S.qs.filter(q=>(!p||q.paper===p)&&(!t||q.id.toLowerCase().includes(t)||(q.q||'').toLowerCase().includes(t)||(q.opts||[]).some(o=>(o||'').toLowerCase().includes(t)))&&
+    (q.id===S.cur||sh==='all'||(sh==='mine'&&!mine(q.id))||(sh==='none'&&stat(q.id)==='none')||(sh==='second'&&['change','issue','unsure'].includes(stat(q.id)))||(sh==='flagged'&&q.status==='flagged')||(sh==='nokey'&&!q.key)));
+}
+function render(){if(!S.ready)return;filt();if(!S.filt.some(q=>q.id===S.cur)){S.cur=S.filt[0]?.id||null;fresh()}prog();grid();card();side();keep()}
+function fresh(){const m=S.cur?mine(S.cur):null;S.sel=m?.ans||null;S.note=m?.note||'';S.msg=''}
+
+function prog(){const n=S.qs.length,c={ok:0,change:0,issue:0,unsure:0,none:0};let m=0;
+  for(const q of S.qs){c[stat(q.id)]++;if(mine(q.id))m++}
+  $('#bar').innerHTML=['ok','change','issue','unsure'].map(k=>`<i style="width:${(100*c[k]/n).toFixed(2)}%;background:var(--m-${k})"></i>`).join('');
+  $('#leg').innerHTML=`<span><b>${n-c.none}</b> of ${n} checked</span><span><b>${m}</b> by you</span>`+['ok','change','issue','unsure'].map(k=>`<span><i class="dot" style="background:var(--m-${k})"></i>${c[k]} ${LAB[k]}</span>`).join('');
+}
+function grid(){const g=$('#grid');$('#count').textContent=S.filt.length+' question'+(S.filt.length===1?'':'s')+' in this view';
+  g.innerHTML=S.filt.map(q=>{const s=stat(q.id);return `<button class="c ${s}${mine(q.id)?' me':''}${q.id===S.cur?' cur':''}" data-id="${esc(q.id)}" title="${esc(q.id)}" aria-label="${esc(q.id)}, ${LAB[s]}">${esc(q.no||'?')}</button>`}).join('');
+  const c=g.querySelector('.cur');if(c&&(c.offsetTop<g.scrollTop||c.offsetTop>g.scrollTop+g.clientHeight-50))g.scrollTop=c.offsetTop-60;
+  const i=S.filt.findIndex(q=>q.id===S.cur);$('#pos').textContent=i<0?'':(i+1)+' of '+S.filt.length;
+}
+function card(){const q=S.by[S.cur],el=$('#card');
+  if(!q){el.innerHTML='<p>No questions match this view.</p><p class="small">Change the paper, the “Show” filter or the search.</p>';return}
+  const my=mine(q.id),sel=S.sel,showKey=!S.solve||!!sel||!!my;
+  const fl=[];
+  if(q.status==='unreviewed'&&!q.reasons)fl.push('Not checked by a person yet. Check the wording, the options and the key.');
+  if(q.reasons)fl.push(q.reasons);
+  if(!q.key)fl.push('No answer key yet. Work out the answer and tap the right option.');
+  if(q.disputed)fl.push('Marked as disputed in the source sheet.');
+  if(q.qc)fl.push('Data check: '+q.qc.replace(/_/g,' ').toLowerCase()+'.');
+  if(q.notes)fl.push('Data-entry note: '+q.notes);
+  if(q.dup)fl.push('The same question is also in '+q.dup+'.');
+  const meta=[q.board,q.title,q.year,q.code&&'Paper '+q.code,q.set,q.shift,q.no&&'Q '+q.no].filter(Boolean);
+  const opts=L.map((k,j)=>{const t=q.opts?.[j]||'',im=q.oimg?.[j]||'';
+    return `<button class="opt${sel===k?' sel':''}" data-k="${k}" aria-pressed="${sel===k}"><span class="bub">${k}</span><span class="txt">${t?esc(t):im?'':'<span class="blank">blank in our data</span>'}${im?`<img src="${esc(im)}" alt="Option ${k.toUpperCase()}" loading="lazy">`:''}</span>${showKey&&q.key===k?'<span class="tag">Key</span>':''}</button>`}).join('');
+  const off=q.off&&q.off.trim().toLowerCase()!==q.key?` · answer as written in the source: “${esc(q.off)}”`:'';
+  const keyline=showKey?(q.key?`Key in our data: <b>${q.key.toUpperCase()}</b>${off}`:`No key in our data${off}`):'Key hidden until you pick an answer.';
+  const diff=sel&&sel!==q.key;
+  el.lang=q.lang==='HI'?'hi':'en';
+  el.innerHTML=`<div class="meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>
+    <div class="qid">${esc(q.id)}${q.topic?' · '+esc(q.topic):''}</div>
+    <div class="flags"><ul>${fl.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>
+    ${q.passage?`<div class="passage">${esc(q.passage)}</div>`:''}
+    <div class="qtext">${q.q?esc(q.q):'<span class="blank">No question text in our data.</span>'}</div>
+    ${q.qimg?`<img src="${esc(q.qimg)}" alt="Question picture">`:''}
+    <div class="opts">${opts}</div>
+    <div class="keyline">${keyline}</div>
+    ${showKey&&(q.sol||q.simg)?`<div class="sol"><b>Solution in our data</b>\n${esc(q.sol||'')}${q.simg?`<img src="${esc(q.simg)}" alt="Solution picture" loading="lazy">`:''}</div>`:''}
+    <div class="act">
+      <label class="lab" for="note">Note: what is wrong, or where you checked</label>
+      <textarea id="note" maxlength="2000">${esc(S.note)}</textarea>
+      <div class="btns">
+        <button class="b pri" data-v="ok"${q.key&&showKey?'':' disabled'}>Key is correct</button>
+        <button class="b" data-v="key"${diff?'':' disabled'}>${diff?'Answer is '+sel.toUpperCase():'Tap the right option'}</button>
+        <button class="b" data-v="issue">Problem with question</button>
+        <button class="b" data-v="unsure">Not sure</button>
+        ${my?'<button class="b" data-v="clear">Clear my answer</button>':''}
+      </div>
+      <div class="msg" role="status">${esc(S.msg)}</div>
+    </div>`;
+}
+function side(){const q=S.by[S.cur],w=$('#who');
+  if(!q){w.innerHTML='';return}
+  const e=entries(q.id),need=[];
+  w.innerHTML=e.length?e.map(([k,x])=>{let n;
+    if(k==='@me')n='You (this browser)';else if(k===S.me)n='You';else if(x.name)n=x.name+(x.via==='import'?' (sent in)':'');
+    else{n=S.names[x.uid||k]||'A reviewer';if(!(((x.uid||k)) in S.names))need.push(x.uid||k)}
+    return `<li><b>${esc(n)}</b>: ${esc(vtext(x))}${x.note?`<br>${esc(x.note)}`:''}<br><span class="small">${esc(when(x.at))}</span></li>`}).join('')
+    :'<li class="small">No one has checked this question yet.</li>';
+  if(need.length)names(need);
+}
+async function names(ids){if(!S.user)return;const need=[...new Set(ids)].filter(i=>!(i in S.names)&&!S.pend.has(i));if(!need.length)return;
+  need.forEach(i=>S.pend.add(i));
+  try{const ps=await S.user.profiles(need);for(const i of need)S.names[i]=ps?.[i]?.name||''}catch(e){for(const i of need)S.names[i]=''}
+  need.forEach(i=>S.pend.delete(i));side()}
+
+function goto(id,quiet){if(!id){S.cur=null;render();return}S.cur=id;fresh();render();
+  if(!quiet){const r=$('#card').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.6)$('#card').scrollIntoView({block:'start',behavior:reduced?'auto':'smooth'})}}
+function step(d){const n=S.filt.length;if(!n)return;const i=S.filt.findIndex(q=>q.id===S.cur);goto(S.filt[((i<0?0:i+d)%n+n)%n].id)}
+function nextTodo(say){const n=S.filt.length,i=S.filt.findIndex(q=>q.id===S.cur);
+  for(let j=1;j<=n;j++){const c=S.filt[((i+j)%n+n)%n];if(c&&!mine(c.id)&&c.id!==S.cur){goto(c.id);if(say){S.msg=say;card()}return true}}
+  return false}
+
+const chain={};
+function dbWrite(id,key,val){const p=(chain[id]||Promise.resolve()).then(()=>S.backend==='sb'?sbWrite(id,val,0):doWrite(id,key,val,0));chain[id]=p.catch(()=>{});return p}
+async function sbWrite(id,val,tries){
+  const row={qid:id,reviewer:(S.local.name||'').trim().slice(0,60),v:val?val.v:'clear',ans:val?.ans||'',note:val?.note||'',at:new Date(val?.at||Date.now()).toISOString()};
+  try{const r=await fetch(SB,{method:'POST',headers:{...SBH,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)});
+    if(r.ok)return true;if(r.status===401||r.status===403||r.status===404)return'denied';
+    if(r.status>=400&&r.status<500)return false;throw new Error(r.status)}
+  catch(e){if(tries<2){await new Promise(r=>setTimeout(r,600+Math.random()*900));return sbWrite(id,val,tries+1)}return false}}
+async function sbPull(){
+  try{for(;;){const r=await fetch(`${SB}?select=id,qid,reviewer,v,ans,note,at&id=gt.${sbLast}&order=id.asc&limit=1000`,{headers:SBH});
+      if(!r.ok)throw new Error(r.status);const rows=await r.json();if(!rows.length)break;
+      const V={...S.V};
+      for(const x of rows){sbLast=Math.max(sbLast,x.id);const k='n:'+String(x.reviewer).trim().toLowerCase();
+        V[x.qid]={...(V[x.qid]||{}),[k]:x.v==='clear'?null:{v:x.v,ans:x.ans,note:x.note,at:Date.parse(x.at),name:String(x.reviewer)}}}
+      S.V=V;if(rows.length<1000)break}
+    $('#sync').textContent='';
+  }catch(e){$('#sync').textContent='The shared list can’t be reached right now, so answers from others may be missing.'}
+  if(S.ready){if(document.activeElement?.closest('#card')){prog();grid();side()}else render()}}
+async function doWrite(id,key,val,tries){
+  const ref=S.db.doc('verdicts/'+id);
+  try{const s=await ref.get();if(s.exists)await ref.update({by:{[key]:val}});else await ref.set({qid:id,by:{[key]:val}});return true}
+  catch(e){const c=e?.code;
+    if(['invalid_argument','not_granted','capability_disabled','capability_removed','revoked','transform_error'].includes(c))return'denied';
+    if(c==='quota_exceeded')return'full';
+    if(tries<2){await new Promise(r=>setTimeout(r,(c==='resource_exhausted'?2500:500)+Math.random()*800));return doWrite(id,key,val,tries+1)}
+    return false}}
+async function put(id,rec){
+  if(S.mode==='shared'&&S.backend==='sb'&&!S.me){S.msg='Type your name under “Your answers” first, so others know who checked it.';$('#rname')?.focus();return false}
+  if(S.mode==='shared'){const val=rec?(S.backend==='sb'?{...rec,name:S.local.name.trim()}:{...rec,uid:S.me}):null,r=await dbWrite(id,S.me,val);
+    if(r===true){S.V={...S.V,[id]:{...(S.V[id]||{}),[S.me]:val}};return true}
+    if(r==='denied'){S.mode='local';mode();S.msg='This link can only view the shared list, so your answers are now kept in this browser.'}
+    else{S.msg=r==='full'?'The shared list is full. Please tell the ZAP team.':'Could not save. Check your connection and try again.';return false}}
+  if(rec)S.local.items[id]=rec;else delete S.local.items[id];keep();const e=$('#nmine');if(e)e.textContent=Object.keys(S.local.items).length;return true}
+async function save(v){const q=S.by[S.cur];if(!q||S.busy)return;
+  const note=($('#note')?.value||'').trim();S.note=note;
+  if(v==='clear'){S.busy=true;const ok=await put(q.id,null);S.busy=false;if(ok){S.sel=null;S.note='';S.msg='Your answer was cleared.'}render();return}
+  let ans='';
+  if(v==='ok'){if(!q.key)return;ans=q.key}
+  else if(v==='key'){if(!S.sel||S.sel===q.key)return;ans=S.sel}
+  else{ans=S.sel||'';if(v==='issue'&&!note){S.msg='Write a short note saying what is wrong.';card();$('#note')?.focus();return}}
+  S.busy=true;const ok=await put(q.id,{v,ans,note,at:Date.now()});S.busy=false;
+  if(!ok){card();return}
+  const msg=S.msg||'Saved.';
+  if(!nextTodo(msg+' Next question.')){S.msg=msg+' You have checked every question in this view.';fresh2();render()}}
+function fresh2(){const m=mine(S.cur);S.sel=m?.ans||null}
+
+function listen(){const t=setTimeout(()=>{$('#sync').textContent='The shared list can’t be reached yet, so answers from others may be missing.'},10000);
+  S.db.collection('verdicts').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(t);$('#sync').textContent=''}
+      const V={};for(const d of s.docs){const b=d.data()?.by;if(b&&typeof b==='object')V[d.id]=b}S.V=V;
+      if(!S.ready)return;if(document.activeElement?.closest('#card')){prog();grid();side()}else render()},
+    ()=>{clearTimeout(t);$('#sync').textContent='Live updates stopped. Reload the page to see new answers from others.'})}
+function mode(){const n=Object.keys(S.local.items).length,el=$('#mode');
+  if(S.mode==='shared'&&S.backend==='sb')el.innerHTML=`<h2>Your answers</h2><p class="small">Saved to the shared list as you go, under the name you type here. Everyone with this link sees the answers and the names.</p>
+    <label class="lab" for="rname">Your name</label><input id="rname" type="text" maxlength="60" autocomplete="name" value="${esc(S.local.name)}">
+    ${n?`<p>${n} answers from an earlier visit are only in this browser.</p><button class="b" id="move">Add them to the shared list</button>`:''}`;
+  else if(S.mode==='shared')el.innerHTML=`<h2>Your answers</h2><p class="small">Saved to the shared list as you go. Other reviewers and the ZAP team see each answer with your Claude account name.</p>${n?`<p>${n} answers from an earlier visit are only in this browser.</p><button class="b" id="move">Add them to the shared list</button>`:''}`;
+  else el.innerHTML=`<h2>Your answers</h2><p class="small">Your answers are kept in this browser${S.db?', because this link can only view the shared list':''}. After each batch, copy them and send the text to the ZAP team on WhatsApp or email. Clearing this browser's data deletes them.</p>
+    <label class="lab" for="rname">Your name</label><input id="rname" type="text" maxlength="60" autocomplete="name" value="${esc(S.local.name)}">
+    <div class="btns" style="margin-top:10px"><button class="b pri" id="copy">Copy my answers (<span id="nmine">${n}</span>)</button></div>
+    <p id="cmsg" class="small" role="status"></p><textarea id="out" class="hide" rows="4" readonly aria-label="Your answers as text"></textarea>`;
+  $('#own').classList.toggle('hide',!(S.mode==='shared'&&S.owner))}
+
+async function copyText(t,box){try{await navigator.clipboard.writeText(t);return true}catch(e){box.value=t;box.classList.remove('hide');box.focus();box.select();return false}}
+async function copyMine(){const name=($('#rname').value||'').trim(),m=$('#cmsg');
+  if(!name){m.textContent='Add your name first, so we know who checked these.';$('#rname').focus();return}
+  const items=S.local.items,n=Object.keys(items).length;if(!n){m.textContent='You have not saved any answers yet.';return}
+  const t=JSON.stringify({app:'dawnlit-check',reviewer:name,sent:new Date().toString(),count:n,items});
+  m.textContent=await copyText(t,$('#out'))?`Copied ${n} answers. Paste them into a message to the ZAP team.`:'Copy did not work here. The text is selected below: copy it yourself.'}
+async function move(){if(S.backend==='sb'&&!S.me){$('#rname')?.focus();return}
+  const ids=Object.keys(S.local.items).filter(id=>S.by[id]);let n=0;
+  for(const id of ids){if(await dbWrite(id,S.me,{...S.local.items[id],uid:S.me})!==true)break;delete S.local.items[id];n++}
+  keep();mode();S.msg=n+' answers added to the shared list.';render()}
+async function imp(){const m=$('#omsg');let j;try{j=JSON.parse($('#imp').value)}catch(e){m.textContent='That text is not a copied answer list.';return}
+  const name=String(j?.reviewer||'').trim().slice(0,60),items=j?.items;
+  if(!name||!items||typeof items!=='object'){m.textContent='The list needs a reviewer name and answers.';return}
+  const key='imp-'+(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'reviewer');
+  const ids=Object.keys(items);let n=0,skip=0;
+  for(const id of ids){const x=items[id];
+    if(!S.by[id]||!x||!VS.includes(x.v)||!['','a','b','c','d'].includes(x.ans??'')){skip++;continue}
+    const r=await dbWrite(id,key,{v:x.v,ans:x.ans||'',note:String(x.note||'').slice(0,2000),at:Number(x.at)||Date.now(),name,via:'import'});
+    if(r!==true){m.textContent=`Stopped after ${n}: the shared list did not take the answers.`;return}
+    if(++n%10===0)m.textContent=`Adding… ${n} of ${ids.length}`}
+  m.textContent=`Added ${n} answers from ${name}.`+(skip?` Skipped ${skip} that did not match a question.`:'');$('#imp').value=''}
+async function csv(){const rows=[['question_id','paper','reviewer','verdict','answer','key_in_data','note','time']],u=[];
+  for(const id in S.V)for(const k in S.V[id]){const x=S.V[id][k];if(x?.uid)u.push(x.uid)}
+  await names(u);
+  for(const id in S.V){const q=S.by[id];for(const k in S.V[id]){const x=S.V[id][k];if(!x?.v)continue;
+    rows.push([id,q?.paper||'',x.name||S.names[x.uid]||k,x.v,x.ans||'',q?.key||'',x.note||'',new Date(x.at).toISOString()])}}
+  const cell=c=>{let s=String(c);if(/^[=+\-@]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const t=rows.map(r=>r.map(cell).join(',')).join('\n');
+  $('#omsg').textContent=await copyText(t,$('#imp'))?`Copied ${rows.length-1} answers as CSV.`:'Copy did not work here. The CSV is in the box above.'}
+
+async function caps(){const C=window.claude;
+  if(!C?.use){try{const r=await fetch(SB+'?select=id&limit=1',{headers:SBH});
+      if(r.ok){S.backend='sb';S.mode='shared';S.me=nameKey();await sbPull();setInterval(sbPull,30000)}}catch(e){}}
+  else{try{const [db,user]=await Promise.all([C.use('db'),C.use('user')]);S.db=db;S.user=user;
+    if(user){S.owner=!!(await user.isOwner().catch(()=>false));S.me=await user.id().catch(()=>null)}
+    const can=user?await user.can('data.write').catch(()=>null):null;
+    if(db&&S.me&&can!==false)S.mode='shared';
+    if(db)listen()}catch(e){}}
+  mode();if(S.ready){fresh2();render()}}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.id)goto(t.dataset.id);
+  else if(t.dataset.k){S.sel=S.sel===t.dataset.k?null:t.dataset.k;S.note=$('#note')?.value||S.note;S.msg='';card()}
+  else if(t.dataset.v)save(t.dataset.v);
+  else if(t.id==='prev')step(-1);else if(t.id==='next')step(1);
+  else if(t.id==='todo'){if(!nextTodo()){S.msg='You have checked every question in this view.';card()}}
+  else if(t.id==='copy')copyMine();else if(t.id==='move')move();else if(t.id==='doimp')imp();else if(t.id==='csv')csv()});
+document.addEventListener('input',e=>{if(e.target.id==='note')S.note=e.target.value;if(e.target.id==='rname'){S.local.name=e.target.value;keep();
+  if(S.backend==='sb'){clearTimeout(tq);tq=setTimeout(()=>{S.me=nameKey();fresh2();render()},400)}}});
+let tq;$('#q').addEventListener('input',()=>{clearTimeout(tq);tq=setTimeout(render,200)});
+$('#paper').addEventListener('change',()=>{S.cur=null;render()});
+$('#show').addEventListener('change',()=>{S.cur=null;render()});
+$('#solve').addEventListener('change',e=>{S.solve=e.target.checked;keep();card()});
+document.addEventListener('keydown',e=>{if(e.target.closest?.('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey||!S.ready)return;
+  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(L.includes(k)||['1','2','3','4'].includes(k)){const o=L.includes(k)?k:L[+k-1];S.sel=S.sel===o?null:o;S.msg='';card()}
+  else if(k==='ArrowRight')step(1);else if(k==='ArrowLeft')step(-1);
+  else if(k==='Enter'){if(e.target.closest('button'))return;if(S.by[S.cur]?.key&&(!S.solve||S.sel||mine(S.cur)))save('ok');else return}
+  else if(k==='n'){if(!nextTodo()){S.msg='You have checked every question in this view.';card()}}
+  else return;e.preventDefault()});
+document.addEventListener('error',e=>{const t=e.target;if(t?.tagName==='IMG'){const s=document.createElement('span');s.className='blank';s.textContent='Picture did not load.';t.replaceWith(s)}},true);
+
+mode();load();caps();
+}
+</script>
+</body>
+</html>
