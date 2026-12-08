@@ -89,6 +89,12 @@ details ol{padding-inline-start:20px;margin:8px 0}
 kbd{border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:13px}
 footer{padding:8px max(5vw,16px) 40px;font-size:14px;color:var(--mute);max-width:calc(1240px + 10vw);margin:auto}
 .hide{display:none!important}
+dialog#ask{border:1px solid var(--line);border-radius:20px;padding:24px;max-width:min(440px,92vw);background:var(--bg);color:var(--ink)}
+dialog#ask::backdrop{background:rgb(0 0 0/.55)}
+dialog#ask h2{margin:0 0 8px;font-size:22px}
+dialog#ask .btns{margin-top:16px}
+.asme{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0 0}
+.asme b{overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
@@ -112,6 +118,16 @@ footer{padding:8px max(5vw,16px) 40px;font-size:14px;color:var(--mute);max-width
   <label class="grow">Search<input id="q" type="search" placeholder="Question ID or words in it"></label>
   <label class="chk"><input type="checkbox" id="solve">Solve first (hide the key)</label>
 </div>
+<dialog id="ask" aria-labelledby="askh">
+  <form id="askf">
+    <h2 id="askh">Who is checking?</h2>
+    <p class="small" id="askp">Type your name once before you start. Every answer you give is saved under it, and the rest of the team sees it next to your answers. This browser remembers it next time.</p>
+    <label class="lab" for="wname">Your name</label>
+    <input id="wname" type="text" maxlength="60" autocomplete="name" required>
+    <p class="small" id="askm" role="status"></p>
+    <div class="btns"><button class="b pri" type="submit">Start checking</button><button class="b hide" type="button" id="askx">Cancel</button></div>
+  </form>
+</dialog>
 <main class="wrap">
   <section>
     <article class="card" id="card"><p class="small">Loading…</p></article>
@@ -287,7 +303,7 @@ async function doWrite(id,key,val,tries){
     if(tries<2){await new Promise(r=>setTimeout(r,(c==='resource_exhausted'?2500:500)+Math.random()*800));return doWrite(id,key,val,tries+1)}
     return false}}
 async function put(id,rec){
-  if(S.mode==='shared'&&S.backend==='sb'&&!S.me){S.msg='Type your name under “Your answers” first, so others know who checked it.';$('#rname')?.focus();return false}
+  if(S.mode==='shared'&&S.backend==='sb'&&!S.me){S.msg='Add your name first, so others know who checked it.';askName();return false}
   if(S.mode==='shared'){const val=rec?(S.backend==='sb'?{...rec,name:S.local.name.trim()}:{...rec,uid:S.me}):null,r=await dbWrite(id,S.me,val);
     if(r===true){S.V={...S.V,[id]:{...(S.V[id]||{}),[S.me]:val}};return true}
     if(r==='denied'){S.mode='local';mode();S.msg='This link can only view the shared list, so your answers are now kept in this browser.'}
@@ -312,23 +328,36 @@ function listen(){const t=setTimeout(()=>{$('#sync').textContent='The shared lis
       if(!S.ready)return;if(document.activeElement?.closest('#card')){prog();grid();side()}else render()},
     ()=>{clearTimeout(t);$('#sync').textContent='Live updates stopped. Reload the page to see new answers from others.'})}
 function mode(){const n=Object.keys(S.local.items).length,el=$('#mode');
-  if(S.mode==='shared'&&S.backend==='sb')el.innerHTML=`<h2>Your answers</h2><p class="small">Saved to the shared list as you go, under the name you type here. Everyone with this link sees the answers and the names.</p>
-    <label class="lab" for="rname">Your name</label><input id="rname" type="text" maxlength="60" autocomplete="name" value="${esc(S.local.name)}">
+  const asme=`<p class="asme"><span>Checking as <b>${esc(S.local.name.trim()||'(no name yet)')}</b></span><button class="b" id="chname">${S.local.name.trim()?'Not you? Change name':'Add your name'}</button></p>`;
+  if(S.mode==='shared'&&S.backend==='sb')el.innerHTML=`<h2>Your answers</h2><p class="small">Saved to the shared list as you go, under your name. Everyone with this link sees the answers and the names.</p>
+    ${asme}
     ${n?`<p>${n} answers from an earlier visit are only in this browser.</p><button class="b" id="move">Add them to the shared list</button>`:''}`;
   else if(S.mode==='shared')el.innerHTML=`<h2>Your answers</h2><p class="small">Saved to the shared list as you go. Other reviewers and the ZAP team see each answer with your Claude account name.</p>${n?`<p>${n} answers from an earlier visit are only in this browser.</p><button class="b" id="move">Add them to the shared list</button>`:''}`;
   else el.innerHTML=`<h2>Your answers</h2><p class="small">Your answers are kept in this browser${S.db?', because this link can only view the shared list':''}. After each batch, copy them and send the text to the ZAP team on WhatsApp or email. Clearing this browser's data deletes them.</p>
-    <label class="lab" for="rname">Your name</label><input id="rname" type="text" maxlength="60" autocomplete="name" value="${esc(S.local.name)}">
+    ${asme}
     <div class="btns" style="margin-top:10px"><button class="b pri" id="copy">Copy my answers (<span id="nmine">${n}</span>)</button></div>
     <p id="cmsg" class="small" role="status"></p><textarea id="out" class="hide" rows="4" readonly aria-label="Your answers as text"></textarea>`;
   $('#own').classList.toggle('hide',!(S.mode==='shared'&&S.owner))}
 
 async function copyText(t,box){try{await navigator.clipboard.writeText(t);return true}catch(e){box.value=t;box.classList.remove('hide');box.focus();box.select();return false}}
-async function copyMine(){const name=($('#rname').value||'').trim(),m=$('#cmsg');
-  if(!name){m.textContent='Add your name first, so we know who checked these.';$('#rname').focus();return}
+function askName(change){const d=$('#ask'),had=S.local.name.trim();if(d.open)return;
+  $('#wname').value=had;$('#askm').textContent='';
+  $('#askh').textContent=change&&had?'Change your name?':'Who is checking?';
+  $('#askp').textContent=change&&had?`Answers you already gave stay under “${had}”. New answers are saved under the name you type here. Use the same name every time.`:'Type your name once before you start. Every answer you give is saved under it, and the rest of the team sees it next to your answers. This browser remembers it next time.';
+  $('#askx').classList.toggle('hide',!had);d.showModal();$('#wname').focus()}
+$('#askf').addEventListener('submit',e=>{e.preventDefault();const n=$('#wname').value.replace(/\s+/g,' ').trim();
+  if(!n){$('#askm').textContent='Type your name to start.';$('#wname').focus();return}
+  S.local.name=n.slice(0,60);keep();$('#ask').close();
+  if(S.backend==='sb'){S.me=nameKey();S.msg=''}
+  mode();if(S.ready){fresh2();render()}});
+$('#ask').addEventListener('cancel',e=>{if(!S.local.name.trim())e.preventDefault()});
+$('#askx').addEventListener('click',()=>$('#ask').close());
+async function copyMine(){const name=S.local.name.trim(),m=$('#cmsg');
+  if(!name){askName();return}
   const items=S.local.items,n=Object.keys(items).length;if(!n){m.textContent='You have not saved any answers yet.';return}
   const t=JSON.stringify({app:'dawnlit-check',reviewer:name,sent:new Date().toString(),count:n,items});
   m.textContent=await copyText(t,$('#out'))?`Copied ${n} answers. Paste them into a message to the ZAP team.`:'Copy did not work here. The text is selected below: copy it yourself.'}
-async function move(){if(S.backend==='sb'&&!S.me){$('#rname')?.focus();return}
+async function move(){if(S.backend==='sb'&&!S.me){askName();return}
   const ids=Object.keys(S.local.items).filter(id=>S.by[id]);let n=0;
   for(const id of ids){if(await dbWrite(id,S.me,{...S.local.items[id],uid:S.me})!==true)break;delete S.local.items[id];n++}
   keep();mode();S.msg=n+' answers added to the shared list.';render()}
@@ -368,14 +397,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   else if(t.dataset.v)save(t.dataset.v);
   else if(t.id==='prev')step(-1);else if(t.id==='next')step(1);
   else if(t.id==='todo'){if(!nextTodo()){S.msg='You have checked every question in this view.';card()}}
+  else if(t.id==='chname')askName(true);
   else if(t.id==='copy')copyMine();else if(t.id==='move')move();else if(t.id==='doimp')imp();else if(t.id==='csv')csv()});
-document.addEventListener('input',e=>{if(e.target.id==='note')S.note=e.target.value;if(e.target.id==='rname'){S.local.name=e.target.value;keep();
-  if(S.backend==='sb'){clearTimeout(tq);tq=setTimeout(()=>{S.me=nameKey();fresh2();render()},400)}}});
+document.addEventListener('input',e=>{if(e.target.id==='note')S.note=e.target.value});
 let tq;$('#q').addEventListener('input',()=>{clearTimeout(tq);tq=setTimeout(render,200)});
 $('#paper').addEventListener('change',()=>{S.cur=null;render()});
 $('#show').addEventListener('change',()=>{S.cur=null;render()});
 $('#solve').addEventListener('change',e=>{S.solve=e.target.checked;keep();card()});
-document.addEventListener('keydown',e=>{if(e.target.closest?.('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey||!S.ready)return;
+document.addEventListener('keydown',e=>{if($('#ask').open||e.target.closest?.('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey||!S.ready)return;
   const k=e.key.length===1?e.key.toLowerCase():e.key;
   if(L.includes(k)||['1','2','3','4'].includes(k)){const o=L.includes(k)?k:L[+k-1];S.sel=S.sel===o?null:o;S.msg='';card()}
   else if(k==='ArrowRight')step(1);else if(k==='ArrowLeft')step(-1);
@@ -385,6 +414,7 @@ document.addEventListener('keydown',e=>{if(e.target.closest?.('input,textarea,se
 document.addEventListener('error',e=>{const t=e.target;if(t?.tagName==='IMG'){const s=document.createElement('span');s.className='blank';s.textContent='Picture did not load.';t.replaceWith(s)}},true);
 
 mode();load();caps();
+if(!window.claude?.use&&!S.local.name.trim())askName();
 }
 </script>
 </body>
