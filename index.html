@@ -135,7 +135,7 @@ dialog#ask .btns{margin-top:16px}
     <div class="nav"><button class="b" id="todo">Next one I haven't checked</button></div>
   </section>
   <aside>
-    <div class="panel"><h2>Questions</h2><p class="small" id="count"></p><div class="grid" id="grid"></div>
+    <div class="panel"><h2>Questions</h2><p class="small" id="count" role="status"></p><div class="grid" id="grid" role="group" aria-label="Questions. Use left and right arrow keys to browse."></div>
       <p class="key2"><span><i class="dot" style="background:var(--ok)"></i>key correct</span><span><i class="dot" style="background:var(--chg)"></i>key change</span><span><i class="dot" style="background:var(--bad)"></i>problem</span><span><i class="dot" style="border:2px dashed var(--uns)"></i>not sure</span><span><i class="medot"></i>you checked</span></p></div>
     <div class="panel"><h2>Answers from reviewers</h2><ul class="who" id="who"></ul><p class="small" id="sync"></p></div>
     <div class="panel" id="mode"></div>
@@ -209,10 +209,11 @@ function prog(){const n=S.qs.length,c={ok:0,change:0,issue:0,unsure:0,none:0};le
   $('#bar').innerHTML=['ok','change','issue','unsure'].map(k=>`<i style="width:${(100*c[k]/n).toFixed(2)}%;background:var(--m-${k})"></i>`).join('');
   $('#leg').innerHTML=`<span><b>${n-c.none}</b> of ${n} checked</span><span><b>${m}</b> by you</span>`+['ok','change','issue','unsure'].map(k=>`<span><i class="dot" style="background:var(--m-${k})"></i>${c[k]} ${LAB[k]}</span>`).join('');
 }
-function grid(){const g=$('#grid');$('#count').textContent=S.filt.length+' question'+(S.filt.length===1?'':'s')+' in this view';
-  g.innerHTML=S.filt.map(q=>{const s=stat(q.id);return `<button class="c ${s}${mine(q.id)?' me':''}${q.id===S.cur?' cur':''}" data-id="${esc(q.id)}" title="${esc(q.id)}" aria-label="${esc(q.id)}, ${LAB[s]}">${esc(q.no||'?')}</button>`}).join('');
-  const c=g.querySelector('.cur');if(c&&(c.offsetTop<g.scrollTop||c.offsetTop>g.scrollTop+g.clientHeight-50))g.scrollTop=c.offsetTop-60;
-  const i=S.filt.findIndex(q=>q.id===S.cur);$('#pos').textContent=i<0?'':(i+1)+' of '+S.filt.length;
+function grid(){const g=$('#grid');
+  const hadFocus=g.contains(document.activeElement);$('#count').textContent=S.filt.length+' question'+(S.filt.length===1?'':'s')+' in this view';
+  g.innerHTML=S.filt.map(q=>{const s=stat(q.id);return `<button class="c ${s}${mine(q.id)?' me':''}${q.id===S.cur?' cur':''}" data-id="${esc(q.id)}" tabindex="${q.id===S.cur?0:-1}" aria-current="${q.id===S.cur?'true':'false'}" title="${esc(q.id)}" aria-label="${esc(q.id)}, ${LAB[s]}">${esc(q.no||'?')}</button>`}).join('');
+  const c=g.querySelector('.cur');if(hadFocus)c?.focus({preventScroll:true});if(c&&(c.offsetTop<g.scrollTop||c.offsetTop>g.scrollTop+g.clientHeight-50))g.scrollTop=c.offsetTop-60;
+  const i=S.filt.findIndex(q=>q.id===S.cur);$('#prev').disabled=S.filt.length<2;$('#next').disabled=S.filt.length<2;$('#pos').textContent=i<0?'':(i+1)+' of '+S.filt.length;
 }
 function card(){const q=S.by[S.cur],el=$('#card');
   if(!q){el.innerHTML='<p>No questions match this view.</p><p class="small">Change the paper, the “Show” filter or the search.</p>';return}
@@ -271,7 +272,7 @@ async function names(ids){if(!S.user)return;const need=[...new Set(ids)].filter(
 
 function goto(id,quiet){if(!id){S.cur=null;render();return}S.cur=id;fresh();render();
   if(!quiet){const r=$('#card').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.6)$('#card').scrollIntoView({block:'start',behavior:reduced?'auto':'smooth'})}}
-function step(d){const n=S.filt.length;if(!n)return;const i=S.filt.findIndex(q=>q.id===S.cur);goto(S.filt[((i<0?0:i+d)%n+n)%n].id)}
+function step(d,quiet=false){const n=S.filt.length;if(!n)return;const i=S.filt.findIndex(q=>q.id===S.cur);goto(S.filt[((i<0?0:i+d)%n+n)%n].id,quiet)}
 function nextTodo(say){const n=S.filt.length,i=S.filt.findIndex(q=>q.id===S.cur);
   for(let j=1;j<=n;j++){const c=S.filt[((i+j)%n+n)%n];if(c&&!mine(c.id)&&c.id!==S.cur){goto(c.id);if(say){S.msg=say;card()}return true}}
   return false}
@@ -407,7 +408,7 @@ $('#solve').addEventListener('change',e=>{S.solve=e.target.checked;keep();card()
 document.addEventListener('keydown',e=>{if($('#ask').open||e.target.closest?.('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey||!S.ready)return;
   const k=e.key.length===1?e.key.toLowerCase():e.key;
   if(L.includes(k)||['1','2','3','4'].includes(k)){const o=L.includes(k)?k:L[+k-1];S.sel=S.sel===o?null:o;S.msg='';card()}
-  else if(k==='ArrowRight')step(1);else if(k==='ArrowLeft')step(-1);
+  else if(k==='ArrowRight'||k==='ArrowLeft')step(k==='ArrowRight'?1:-1,!!e.target.closest('#grid'));
   else if(k==='Enter'){if(e.target.closest('button'))return;if(S.by[S.cur]?.key&&(!S.solve||S.sel||mine(S.cur)))save('ok');else return}
   else if(k==='n'){if(!nextTodo()){S.msg='You have checked every question in this view.';card()}}
   else return;e.preventDefault()});
